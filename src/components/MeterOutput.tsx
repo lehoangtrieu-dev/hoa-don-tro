@@ -25,6 +25,9 @@ const formatNumber = (val?: number) =>
 const formatVND = (price: number) =>
   price.toLocaleString("vi-VN", { style: "currency", currency: "VND" });
 
+const cellInputClass =
+  "text-2xl field-sizing-content outline-0 bg-transparent min-w-full";
+
 interface Props {
   month: string;
   data: RentalData;
@@ -82,6 +85,7 @@ export const MeterOutput = ({
   const totalCost = electricityCost + waterCost + roomPrice + trashFee;
 
   const isPaid = !!currentRecord?.paid;
+  const roomKey = `${house}-${room}-${month}`;
 
   return (
     <>
@@ -101,66 +105,194 @@ export const MeterOutput = ({
               <Table.Row>
                 <Table.Cell>
                   <input
+                    key={`${roomKey}-elec-label`}
                     defaultValue="Số điện"
-                    className="text-2xl field-sizing-content outline-0"
+                    className={cellInputClass}
                   />
                 </Table.Cell>
-                <Table.Cell>{formatNumber(currentElectricity)}</Table.Cell>
-                <Table.Cell>{formatNumber(previousElectricity)}</Table.Cell>
-                <Table.Cell>{formatNumber(electricityUsage)}</Table.Cell>
-                <Table.Cell>{formatVND(electricityCost)}</Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-elec-new-${currentElectricity}`}
+                    defaultValue={formatNumber(currentElectricity)}
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-elec-old-${previousElectricity}`}
+                    defaultValue={formatNumber(previousElectricity)}
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-elec-usage-${electricityUsage}`}
+                    defaultValue={formatNumber(electricityUsage)}
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-elec-cost-${electricityCost}`}
+                    defaultValue={formatVND(electricityCost)}
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
               </Table.Row>
               <Table.Row>
                 <Table.Cell>
                   <input
+                    key={`${roomKey}-water-label-${isWaterByPerson}`}
                     defaultValue={isWaterByPerson ? "Tiền nước" : "Số nước"}
-                    className="text-2xl field-sizing-content outline-0"
+                    className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
-                  {isWaterByPerson ? "-" : formatNumber(currentWater)}
+                  <input
+                    key={`${roomKey}-water-new-${isWaterByPerson}-${currentWater}`}
+                    defaultValue={
+                      isWaterByPerson ? "-" : formatNumber(currentWater)
+                    }
+                    className={cellInputClass}
+                  />
                 </Table.Cell>
                 <Table.Cell>
-                  {isWaterByPerson ? "-" : formatNumber(previousWater)}
+                  <input
+                    key={`${roomKey}-water-old-${isWaterByPerson}-${previousWater}`}
+                    defaultValue={
+                      isWaterByPerson ? "-" : formatNumber(previousWater)
+                    }
+                    className={cellInputClass}
+                  />
                 </Table.Cell>
                 <Table.Cell>
-                  {isWaterByPerson
-                    ? `${formatNumber(peopleCount)} người`
-                    : formatNumber(waterUsage)}
+                  <input
+                    key={`${roomKey}-water-usage-${isWaterByPerson}-${peopleCount}-${waterUsage}`}
+                    defaultValue={
+                      isWaterByPerson
+                        ? `${formatNumber(peopleCount)} người`
+                        : formatNumber(waterUsage)
+                    }
+                    className={cellInputClass}
+                  />
                 </Table.Cell>
-                <Table.Cell>{formatVND(waterCost)}</Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-water-cost-${waterCost}`}
+                    defaultValue={formatVND(waterCost)}
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
               </Table.Row>
               <Table.Row>
                 <Table.Cell>
                   <input
+                    key={`${roomKey}-trash-label`}
                     defaultValue="Tiền rác"
-                    className="text-2xl field-sizing-content outline-0"
+                    className={cellInputClass}
                   />
                 </Table.Cell>
-                <Table.Cell></Table.Cell>
-                <Table.Cell></Table.Cell>
-                <Table.Cell></Table.Cell>
-                <Table.Cell>{formatVND(trashFee)}</Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-trash-c2`}
+                    defaultValue=""
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-trash-c3`}
+                    defaultValue=""
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-trash-c4`}
+                    defaultValue=""
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-trash-cost-${trashFee}`}
+                    defaultValue={formatVND(trashFee)}
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
               </Table.Row>
               <Table.Row>
                 <Table.Cell>
                   <input
+                    key={`${roomKey}-room-label`}
                     defaultValue="Tiền phòng"
-                    className="text-2xl field-sizing-content outline-0"
+                    className={cellInputClass}
                   />
                 </Table.Cell>
-                <Table.Cell></Table.Cell>
-                <Table.Cell></Table.Cell>
-                <Table.Cell></Table.Cell>
-                <Table.Cell>{formatVND(roomPrice)}</Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-room-c2`}
+                    defaultValue=""
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-room-c3`}
+                    defaultValue=""
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-room-c4`}
+                    defaultValue=""
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-room-cost-${roomPrice}`}
+                    defaultValue={formatVND(roomPrice)}
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
               </Table.Row>
               <Table.Row>
-                <Table.Cell className="font-bold">Tổng cộng</Table.Cell>
-                <Table.Cell></Table.Cell>
-                <Table.Cell></Table.Cell>
-                <Table.Cell></Table.Cell>
+                <Table.Cell className="font-bold">
+                  <input
+                    key={`${roomKey}-total-label`}
+                    defaultValue="Tổng cộng"
+                    className={`${cellInputClass} font-bold`}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-total-c2`}
+                    defaultValue=""
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-total-c3`}
+                    defaultValue=""
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <input
+                    key={`${roomKey}-total-c4`}
+                    defaultValue=""
+                    className={cellInputClass}
+                  />
+                </Table.Cell>
                 <Table.Cell className="font-bold text-primary">
-                  {formatVND(totalCost)}
+                  <input
+                    key={`${roomKey}-total-cost-${totalCost}`}
+                    defaultValue={formatVND(totalCost)}
+                    className={`${cellInputClass} font-bold text-primary`}
+                  />
                 </Table.Cell>
               </Table.Row>
             </Table.Body>
