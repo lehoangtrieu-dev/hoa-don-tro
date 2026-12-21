@@ -1,9 +1,18 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Button, Table, TextArea } from "@heroui/react";
-import { CircleCheck, CircleCheckFill } from "@gravity-ui/icons";
+import {
+  CircleCheck,
+  CircleCheckFill,
+  ArrowRotateLeft,
+} from "@gravity-ui/icons";
 import { ShareButton } from "./ShareButton";
 import { EditModal } from "./EditModal";
 import type { RentalData, RoomConfig } from "../type";
+import {
+  getHouseCustomCharges,
+  getRoomChargeOverride,
+  resolveChargeAmount,
+} from "../utils/customCharges";
 
 const getPreviousMonth = (monthStr: string): string => {
   const [year, month] = monthStr.split("-").map(Number);
@@ -74,18 +83,76 @@ export const MeterOutput = ({
     houseConfig?.waterRate ?? (isWaterByPerson ? 100000 : 28000);
 
   const roomPrice = roomConfig?.roomPrice ?? houseConfig?.defaultRoomPrice ?? 0;
-  const trashFee =
-    roomConfig?.trashFee ?? houseConfig?.defaultTrashFee ?? 30000;
+
+  const customChargeItems = getHouseCustomCharges(houseConfig).map(
+    (charge) => ({
+      charge,
+      amount: resolveChargeAmount(charge, roomConfig),
+    }),
+  );
+  const visibleCustomCharges = customChargeItems.filter(
+    (item) => item.amount > 0,
+  );
+  const totalCustomCharges = customChargeItems.reduce(
+    (sum, item) => sum + item.amount,
+    0,
+  );
 
   const electricityCost = electricityUsage * electricityRate;
   const waterCost = isWaterByPerson
     ? peopleCount * waterRate
     : waterUsage * waterRate;
 
-  const totalCost = electricityCost + waterCost + roomPrice + trashFee;
+  const totalCost =
+    electricityCost + waterCost + totalCustomCharges + roomPrice;
 
   const isPaid = !!currentRecord?.paid;
   const roomKey = `${house}-${room}-${month}`;
+
+  const [editState, setEditState] = useState({
+    scope: roomKey,
+    version: 0,
+    isEdited: false,
+  });
+
+  const isTableEdited = editState.scope === roomKey && editState.isEdited;
+  const resetVersion = editState.scope === roomKey ? editState.version : 0;
+  const inputKeyPrefix = `${roomKey}-v${resetVersion}`;
+
+  const markTableEdited = () => {
+    setEditState((prev) =>
+      prev.scope === roomKey
+        ? prev.isEdited
+          ? prev
+          : { ...prev, isEdited: true }
+        : { scope: roomKey, version: 0, isEdited: true },
+    );
+  };
+
+  const handleResetTable = () => {
+    setEditState((prev) => ({
+      scope: roomKey,
+      version: prev.scope === roomKey ? prev.version + 1 : 1,
+      isEdited: false,
+    }));
+  };
+
+  const handleSaveRoomConfig = (fields: Partial<RoomConfig>) => {
+    const nextCustom = fields.customCharges ?? {};
+    const chargesChanged = getHouseCustomCharges(houseConfig).some(
+      (charge) =>
+        getRoomChargeOverride(charge, roomConfig) !== nextCustom[charge.id],
+    );
+    const hasChanged =
+      fields.roomPrice !== roomConfig?.roomPrice ||
+      fields.peopleCount !== roomConfig?.peopleCount ||
+      chargesChanged;
+
+    updateRoomConfig(fields);
+    if (hasChanged) {
+      handleResetTable();
+    }
+  };
 
   return (
     <>
@@ -102,195 +169,222 @@ export const MeterOutput = ({
               <Table.Column>Thành tiền</Table.Column>
             </Table.Header>
             <Table.Body>
-              <Table.Row>
+              <Table.Row id="electricity">
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-elec-label`}
+                    key={`${inputKeyPrefix}-elec-label`}
                     defaultValue="Số điện"
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-elec-new-${currentElectricity}`}
+                    key={`${inputKeyPrefix}-elec-new-${currentElectricity}`}
                     defaultValue={formatNumber(currentElectricity)}
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-elec-old-${previousElectricity}`}
+                    key={`${inputKeyPrefix}-elec-old-${previousElectricity}`}
                     defaultValue={formatNumber(previousElectricity)}
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-elec-usage-${electricityUsage}`}
+                    key={`${inputKeyPrefix}-elec-usage-${electricityUsage}`}
                     defaultValue={formatNumber(electricityUsage)}
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-elec-cost-${electricityCost}`}
+                    key={`${inputKeyPrefix}-elec-cost-${electricityCost}`}
                     defaultValue={formatVND(electricityCost)}
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
               </Table.Row>
-              <Table.Row>
+              <Table.Row id="water">
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-water-label-${isWaterByPerson}`}
+                    key={`${inputKeyPrefix}-water-label-${isWaterByPerson}`}
                     defaultValue={isWaterByPerson ? "Tiền nước" : "Số nước"}
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-water-new-${isWaterByPerson}-${currentWater}`}
+                    key={`${inputKeyPrefix}-water-new-${isWaterByPerson}-${currentWater}`}
                     defaultValue={
                       isWaterByPerson ? "-" : formatNumber(currentWater)
                     }
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-water-old-${isWaterByPerson}-${previousWater}`}
+                    key={`${inputKeyPrefix}-water-old-${isWaterByPerson}-${previousWater}`}
                     defaultValue={
                       isWaterByPerson ? "-" : formatNumber(previousWater)
                     }
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-water-usage-${isWaterByPerson}-${peopleCount}-${waterUsage}`}
+                    key={`${inputKeyPrefix}-water-usage-${isWaterByPerson}-${peopleCount}-${waterUsage}`}
                     defaultValue={
                       isWaterByPerson
                         ? `${formatNumber(peopleCount)} người`
                         : formatNumber(waterUsage)
                     }
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-water-cost-${waterCost}`}
+                    key={`${inputKeyPrefix}-water-cost-${waterCost}`}
                     defaultValue={formatVND(waterCost)}
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
               </Table.Row>
-              <Table.Row>
+              {visibleCustomCharges.map(({ charge, amount }) => (
+                <Table.Row key={charge.id} id={`charge-${charge.id}`}>
+                  <Table.Cell>
+                    <input
+                      key={`${inputKeyPrefix}-charge-${charge.id}-label-${charge.name}`}
+                      defaultValue={charge.name}
+                      onChange={markTableEdited}
+                      className={cellInputClass}
+                    />
+                  </Table.Cell>
+                  <Table.Cell>
+                    <input
+                      key={`${inputKeyPrefix}-charge-${charge.id}-c2`}
+                      defaultValue=""
+                      onChange={markTableEdited}
+                      className={cellInputClass}
+                    />
+                  </Table.Cell>
+                  <Table.Cell>
+                    <input
+                      key={`${inputKeyPrefix}-charge-${charge.id}-c3`}
+                      defaultValue=""
+                      onChange={markTableEdited}
+                      className={cellInputClass}
+                    />
+                  </Table.Cell>
+                  <Table.Cell>
+                    <input
+                      key={`${inputKeyPrefix}-charge-${charge.id}-c4`}
+                      defaultValue=""
+                      onChange={markTableEdited}
+                      className={cellInputClass}
+                    />
+                  </Table.Cell>
+                  <Table.Cell>
+                    <input
+                      key={`${inputKeyPrefix}-charge-${charge.id}-cost-${amount}`}
+                      defaultValue={formatVND(amount)}
+                      onChange={markTableEdited}
+                      className={cellInputClass}
+                    />
+                  </Table.Cell>
+                </Table.Row>
+              ))}
+              <Table.Row id="room-price">
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-trash-label`}
-                    defaultValue="Tiền rác"
-                    className={cellInputClass}
-                  />
-                </Table.Cell>
-                <Table.Cell>
-                  <input
-                    key={`${roomKey}-trash-c2`}
-                    defaultValue=""
-                    className={cellInputClass}
-                  />
-                </Table.Cell>
-                <Table.Cell>
-                  <input
-                    key={`${roomKey}-trash-c3`}
-                    defaultValue=""
-                    className={cellInputClass}
-                  />
-                </Table.Cell>
-                <Table.Cell>
-                  <input
-                    key={`${roomKey}-trash-c4`}
-                    defaultValue=""
-                    className={cellInputClass}
-                  />
-                </Table.Cell>
-                <Table.Cell>
-                  <input
-                    key={`${roomKey}-trash-cost-${trashFee}`}
-                    defaultValue={formatVND(trashFee)}
-                    className={cellInputClass}
-                  />
-                </Table.Cell>
-              </Table.Row>
-              <Table.Row>
-                <Table.Cell>
-                  <input
-                    key={`${roomKey}-room-label`}
+                    key={`${inputKeyPrefix}-room-label`}
                     defaultValue="Tiền phòng"
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-room-c2`}
+                    key={`${inputKeyPrefix}-room-c2`}
                     defaultValue=""
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-room-c3`}
+                    key={`${inputKeyPrefix}-room-c3`}
                     defaultValue=""
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-room-c4`}
+                    key={`${inputKeyPrefix}-room-c4`}
                     defaultValue=""
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-room-cost-${roomPrice}`}
+                    key={`${inputKeyPrefix}-room-cost-${roomPrice}`}
                     defaultValue={formatVND(roomPrice)}
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
               </Table.Row>
-              <Table.Row>
+              <Table.Row id="total">
                 <Table.Cell className="font-bold">
                   <input
-                    key={`${roomKey}-total-label`}
+                    key={`${inputKeyPrefix}-total-label`}
                     defaultValue="Tổng cộng"
+                    onChange={markTableEdited}
                     className={`${cellInputClass} font-bold`}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-total-c2`}
+                    key={`${inputKeyPrefix}-total-c2`}
                     defaultValue=""
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-total-c3`}
+                    key={`${inputKeyPrefix}-total-c3`}
                     defaultValue=""
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell>
                   <input
-                    key={`${roomKey}-total-c4`}
+                    key={`${inputKeyPrefix}-total-c4`}
                     defaultValue=""
+                    onChange={markTableEdited}
                     className={cellInputClass}
                   />
                 </Table.Cell>
                 <Table.Cell className="font-bold text-primary">
                   <input
-                    key={`${roomKey}-total-cost-${totalCost}`}
+                    key={`${inputKeyPrefix}-total-cost-${totalCost}`}
                     defaultValue={formatVND(totalCost)}
+                    onChange={markTableEdited}
                     className={`${cellInputClass} font-bold text-primary`}
                   />
                 </Table.Cell>
@@ -299,6 +393,12 @@ export const MeterOutput = ({
           </Table.Content>
         </Table.ScrollContainer>
       </Table>
+      {isTableEdited && (
+        <Button variant="tertiary" size="sm" onPress={handleResetTable}>
+          <ArrowRotateLeft />
+          Đặt lại bảng
+        </Button>
+      )}
       <TextArea
         aria-label="Ghi chú"
         className="w-full h-32 border-background-secondary border-5"
@@ -321,10 +421,10 @@ export const MeterOutput = ({
         </Button>
         <ShareButton room={room} month={month} exportRef={exportRef} />
         <EditModal
-          key={`${room}-${roomConfig?.peopleCount ?? ""}`}
+          key={`${house}-${room}`}
           config={roomConfig}
           houseConfig={houseConfig}
-          onSave={updateRoomConfig}
+          onSave={handleSaveRoomConfig}
         />
       </div>
     </>

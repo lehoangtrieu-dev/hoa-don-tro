@@ -9,10 +9,18 @@ import {
   House,
   ChevronLeft,
   ChevronRight,
+  Tag,
+  Xmark,
 } from "@gravity-ui/icons";
 import { Button, Accordion, Input, Chip } from "@heroui/react";
 import { PriceInputItem } from "./PriceInputItem";
-import type { RentalData, HouseConfig } from "../../type";
+import type { RentalData, HouseConfig, CustomCharge } from "../../type";
+import {
+  DEFAULT_TRASH_CHARGE_ID,
+  createDefaultCustomCharges,
+  generateChargeId,
+  getHouseCustomCharges,
+} from "../../utils/customCharges";
 
 interface Props {
   data: RentalData;
@@ -26,6 +34,12 @@ interface SelectedRoom {
   room: string;
 }
 
+interface EditingCharge {
+  house: string;
+  id: string;
+  name: string;
+}
+
 export function RentalManagement({
   data,
   setData,
@@ -33,6 +47,9 @@ export function RentalManagement({
   updateHouseConfig,
 }: Props) {
   const [selectedRoom, setSelectedRoom] = useState<SelectedRoom | null>(null);
+  const [editingCharge, setEditingCharge] = useState<EditingCharge | null>(
+    null,
+  );
 
   const getRoomList = (houseName: string) =>
     data[houseName]?.roomOrder ??
@@ -63,7 +80,10 @@ export function RentalManagement({
     if (name && name.trim()) {
       setData((prev) => ({
         ...prev,
-        [name.trim()]: { rooms: {} },
+        [name.trim()]: {
+          config: { customCharges: createDefaultCustomCharges() },
+          rooms: {},
+        },
       }));
     }
   };
@@ -160,12 +180,100 @@ export function RentalManagement({
     updateHouseConfig(houseName, { [field]: val });
   };
 
+  const handleAddCharge = (houseName: string) => {
+    const rawName = prompt(
+      "Nhập tên khoản thu mới (ví dụ: Wifi, Gửi xe, Vệ sinh...):",
+    );
+    const trimmed = rawName?.trim();
+    if (!trimmed) return;
+
+    const currentCharges = getHouseCustomCharges(data[houseName]?.config);
+    const nextCharges: CustomCharge[] = [
+      ...currentCharges,
+      { id: generateChargeId(), name: trimmed },
+    ];
+    updateHouseConfig(houseName, {
+      customCharges: nextCharges,
+      defaultTrashFee: undefined,
+    });
+  };
+
+  const handleChargePriceChange = (
+    houseName: string,
+    chargeId: string,
+    rawValue: string,
+  ) => {
+    const val = rawValue.trim() === "" ? undefined : Number(rawValue);
+    const currentCharges = getHouseCustomCharges(data[houseName]?.config);
+    const nextCharges = currentCharges.map((charge) =>
+      charge.id === chargeId ? { ...charge, defaultPrice: val } : charge,
+    );
+    updateHouseConfig(houseName, {
+      customCharges: nextCharges,
+      defaultTrashFee: undefined,
+    });
+  };
+
+  const handleCommitRenameCharge = () => {
+    if (!editingCharge) return;
+    const { house: houseName, id, name } = editingCharge;
+    const trimmed = name.trim();
+    if (trimmed) {
+      const currentCharges = getHouseCustomCharges(data[houseName]?.config);
+      const nextCharges = currentCharges.map((charge) =>
+        charge.id === id ? { ...charge, name: trimmed } : charge,
+      );
+      updateHouseConfig(houseName, {
+        customCharges: nextCharges,
+        defaultTrashFee: undefined,
+      });
+    }
+    setEditingCharge(null);
+  };
+
+  const handleDeleteCharge = (houseName: string, charge: CustomCharge) => {
+    if (confirm(`Bạn có chắc muốn xóa khoản thu "${charge.name}" không?`)) {
+      setData((prev) => {
+        const next = structuredClone(prev);
+        if (!next[houseName]) return prev;
+
+        next[houseName].config ??= {};
+        const currentCharges = getHouseCustomCharges(next[houseName].config);
+        next[houseName].config.customCharges = currentCharges.filter(
+          (c) => c.id !== charge.id,
+        );
+        delete next[houseName].config.defaultTrashFee;
+
+        if (next[houseName].rooms) {
+          for (const roomObj of Object.values(next[houseName].rooms)) {
+            if (roomObj.config?.customCharges) {
+              delete roomObj.config.customCharges[charge.id];
+            }
+            if (
+              charge.id === DEFAULT_TRASH_CHARGE_ID &&
+              roomObj.config &&
+              "trashFee" in roomObj.config
+            ) {
+              delete roomObj.config.trashFee;
+            }
+          }
+        }
+
+        return next;
+      });
+      if (editingCharge?.house === houseName && editingCharge.id === charge.id) {
+        setEditingCharge(null);
+      }
+    }
+  };
+
   return (
     <>
       <Accordion className="w-full max-w-md lg:max-w-none">
         {houses.length !== 0 ? (
           houses.map((houseName) => {
             const roomList = getRoomList(houseName);
+            const customCharges = getHouseCustomCharges(data[houseName]?.config);
             const activeRoomInHouse =
               selectedRoom?.house === houseName ? selectedRoom.room : null;
 
@@ -257,21 +365,6 @@ export function RentalManagement({
                           />
 
                           <PriceInputItem
-                            icon={<TrashBin className="size-4" />}
-                            label="Tiền rác"
-                            value={data[houseName]?.config?.defaultTrashFee}
-                            placeholder="30.000"
-                            unit="đ"
-                            onChange={(val: string) =>
-                              handleConfigChange(
-                                houseName,
-                                "defaultTrashFee",
-                                val,
-                              )
-                            }
-                          />
-
-                          <PriceInputItem
                             icon={<House className="size-4" />}
                             label="Tiền phòng"
                             value={data[houseName]?.config?.defaultRoomPrice}
@@ -285,6 +378,116 @@ export function RentalManagement({
                               )
                             }
                           />
+
+                          {customCharges.map((charge) => {
+                            const isEditingThis =
+                              editingCharge?.house === houseName &&
+                              editingCharge.id === charge.id;
+
+                            return (
+                              <div
+                                key={charge.id}
+                                className="flex items-center justify-between gap-2 pl-3 py-1.5"
+                              >
+                                <div className="flex items-center gap-1.5 text-xs font-medium min-w-0 flex-1">
+                                  <Tag className="size-4 shrink-0 text-muted" />
+                                  {isEditingThis ? (
+                                    <Input
+                                      autoFocus
+                                      aria-label="Tên khoản thu"
+                                      className="h-7 text-xs w-full min-w-0"
+                                      value={editingCharge.name}
+                                      onChange={(e) =>
+                                        setEditingCharge({
+                                          ...editingCharge,
+                                          name: e.target.value,
+                                        })
+                                      }
+                                      onBlur={handleCommitRenameCharge}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.preventDefault();
+                                          handleCommitRenameCharge();
+                                        } else if (e.key === "Escape") {
+                                          setEditingCharge(null);
+                                        }
+                                      }}
+                                    />
+                                  ) : (
+                                    <>
+                                      <span
+                                        className="truncate cursor-pointer"
+                                        title={charge.name}
+                                        onClick={() =>
+                                          setEditingCharge({
+                                            house: houseName,
+                                            id: charge.id,
+                                            name: charge.name,
+                                          })
+                                        }
+                                      >
+                                        {charge.name}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label={`Đổi tên ${charge.name}`}
+                                        className="text-muted hover:text-foreground p-0.5 rounded shrink-0 cursor-pointer"
+                                        onClick={() =>
+                                          setEditingCharge({
+                                            house: houseName,
+                                            id: charge.id,
+                                            name: charge.name,
+                                          })
+                                        }
+                                      >
+                                        <Pencil className="size-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        aria-label={`Xóa ${charge.name}`}
+                                        className="text-muted hover:text-danger p-0.5 rounded shrink-0 cursor-pointer"
+                                        onClick={() =>
+                                          handleDeleteCharge(houseName, charge)
+                                        }
+                                      >
+                                        <Xmark className="size-3.5" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <Input
+                                    type="number"
+                                    aria-label={`Giá mặc định ${charge.name}`}
+                                    className="w-24 text-right text-xs h-7"
+                                    value={
+                                      charge.defaultPrice?.toString() ?? ""
+                                    }
+                                    placeholder="0"
+                                    onChange={(e) =>
+                                      handleChargePriceChange(
+                                        houseName,
+                                        charge.id,
+                                        e.target.value,
+                                      )
+                                    }
+                                  />
+                                  <span className="text-[11px] text-muted min-w-14 w-fit whitespace-nowrap">
+                                    đ
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          <button
+                            type="button"
+                            className="w-full flex items-center justify-center gap-1.5 py-2 text-xs font-medium text-muted hover:text-foreground hover:bg-default/40 transition-colors cursor-pointer rounded-b-xl"
+                            onClick={() => handleAddCharge(houseName)}
+                          >
+                            <Plus className="size-3.5" />
+                            <span>Thêm khoản thu</span>
+                          </button>
                         </div>
                       </div>
 

@@ -1,4 +1,8 @@
-import type { RentalData } from "../type";
+import type { CustomCharge, RentalData } from "../type";
+import {
+  getHouseCustomCharges,
+  resolveChargeAmount,
+} from "../utils/customCharges";
 
 export interface BillingRow {
   room: string;
@@ -12,7 +16,7 @@ export interface BillingRow {
   waterUsage: number;
   peopleCount: number;
   waterCost: number;
-  trashCost: number;
+  customCharges: Record<string, number>;
   total: number;
 }
 
@@ -20,13 +24,14 @@ export interface HouseBillingReport {
   house: string;
   month: string;
   isWaterByPerson: boolean;
+  customCharges: CustomCharge[];
   rows: BillingRow[];
   totalRoomPrice: number;
   totalElecUsage: number;
   totalElecCost: number;
   totalWaterUsage: number;
   totalWaterCost: number;
-  totalTrashCost: number;
+  totalCustomCharges: Record<string, number>;
   totalRevenue: number;
 }
 
@@ -51,8 +56,8 @@ export const generateHouseBillingReport = (
   const electricityRate = houseConfig?.electricityRate ?? 3500;
   const waterRate =
     houseConfig?.waterRate ?? (isWaterByPerson ? 100000 : 28000);
-  const defaultTrash = houseConfig?.defaultTrashFee ?? 30000;
   const defaultRoomPrice = houseConfig?.defaultRoomPrice ?? 0;
+  const customCharges = getHouseCustomCharges(houseConfig);
 
   const prevMonth = getPreviousMonth(month);
   const roomList = houseData.roomOrder ?? Object.keys(houseData.rooms || {});
@@ -62,8 +67,11 @@ export const generateHouseBillingReport = (
   let totalElecCost = 0;
   let totalWaterUsage = 0;
   let totalWaterCost = 0;
-  let totalTrashCost = 0;
   let totalRoomPrice = 0;
+  const totalCustomCharges: Record<string, number> = {};
+  for (const charge of customCharges) {
+    totalCustomCharges[charge.id] = 0;
+  }
 
   const rows: BillingRow[] = roomList.map((room) => {
     const roomData = houseData.rooms[room];
@@ -93,8 +101,17 @@ export const generateHouseBillingReport = (
       : waterUsage * waterRate;
 
     const roomPrice = roomConfig?.roomPrice ?? defaultRoomPrice;
-    const trashCost = roomConfig?.trashFee ?? defaultTrash;
-    const total = roomPrice + elecCost + waterCost + trashCost;
+    const roomCustomCharges: Record<string, number> = {};
+    let roomCustomChargesTotal = 0;
+    for (const charge of customCharges) {
+      const amount = resolveChargeAmount(charge, roomConfig);
+      roomCustomCharges[charge.id] = amount;
+      roomCustomChargesTotal += amount;
+      totalCustomCharges[charge.id] =
+        (totalCustomCharges[charge.id] ?? 0) + amount;
+    }
+
+    const total = roomPrice + elecCost + waterCost + roomCustomChargesTotal;
 
     totalRevenue += total;
     totalElecUsage += elecUsage;
@@ -103,7 +120,6 @@ export const generateHouseBillingReport = (
       totalWaterUsage += waterUsage;
     }
     totalWaterCost += waterCost;
-    totalTrashCost += trashCost;
     totalRoomPrice += roomPrice;
 
     return {
@@ -118,7 +134,7 @@ export const generateHouseBillingReport = (
       waterUsage,
       peopleCount,
       waterCost,
-      trashCost,
+      customCharges: roomCustomCharges,
       total,
     };
   });
@@ -127,13 +143,14 @@ export const generateHouseBillingReport = (
     house,
     month,
     isWaterByPerson,
+    customCharges,
     rows,
     totalRoomPrice,
     totalElecUsage,
     totalElecCost,
     totalWaterUsage,
     totalWaterCost,
-    totalTrashCost,
+    totalCustomCharges,
     totalRevenue,
   };
 };
@@ -150,7 +167,7 @@ export const downloadBillingReportCSV = (report: HouseBillingReport) => {
     "Nước Cũ",
     report.isWaterByPerson ? "Số người" : "Nước sd",
     "Tiền nước",
-    "Tiền rác",
+    ...report.customCharges.map((c) => `"${c.name.replace(/"/g, '""')}"`),
     "Tổng Tiền",
   ];
 
@@ -166,7 +183,7 @@ export const downloadBillingReportCSV = (report: HouseBillingReport) => {
       report.isWaterByPerson ? "" : (row.waterOld ?? ""),
       report.isWaterByPerson ? `${row.peopleCount} ng` : row.waterUsage,
       row.waterCost,
-      row.trashCost,
+      ...report.customCharges.map((c) => row.customCharges[c.id] ?? 0),
       row.total,
     ].join(","),
   );
@@ -182,7 +199,7 @@ export const downloadBillingReportCSV = (report: HouseBillingReport) => {
     '""',
     report.isWaterByPerson ? '""' : report.totalWaterUsage,
     report.totalWaterCost,
-    report.totalTrashCost,
+    ...report.customCharges.map((c) => report.totalCustomCharges[c.id] ?? 0),
     report.totalRevenue,
   ].join(",");
 

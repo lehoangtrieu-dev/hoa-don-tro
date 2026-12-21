@@ -10,6 +10,12 @@ export type RentalData = Record<
   }
 >;
 
+export interface CustomCharge {
+  id: string;
+  name: string;
+  defaultPrice?: number;
+}
+
 export interface HouseConfig {
   defaultRoomPrice?: number;
   defaultTrashFee?: number;
@@ -17,6 +23,7 @@ export interface HouseConfig {
   waterRate?: number;
   waterBillingType?: WaterBillingType;
   autoDeleteMonths?: number | "never";
+  customCharges?: CustomCharge[];
 }
 
 export interface RoomConfig {
@@ -24,6 +31,7 @@ export interface RoomConfig {
   trashFee?: number;
   peopleCount?: number;
   note?: string;
+  customCharges?: Record<string, number>;
 }
 
 export interface RoomData {

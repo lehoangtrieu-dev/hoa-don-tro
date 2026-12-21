@@ -62,9 +62,13 @@ export const ReportModal = ({ isOpen, onClose, house, month, data }: Props) => {
                       <Table.Column>
                         {report.isWaterByPerson ? "Số người" : "Nước sd"}
                       </Table.Column>
-                      <Table.Column>Tiền nước</Table.Column>
-                      <Table.Column>Tiền rác</Table.Column>
-                      <Table.Column>Tổng Tiền</Table.Column>
+                      <Table.Column id="water-cost">Tiền nước</Table.Column>
+                      {report.customCharges.map((charge) => (
+                        <Table.Column key={charge.id} id={`charge-${charge.id}`}>
+                          {charge.name}
+                        </Table.Column>
+                      ))}
+                      <Table.Column id="total">Tổng Tiền</Table.Column>
                     </Table.Header>
                     <Table.Body>
                       {report.rows.map((row) => (
@@ -93,7 +97,11 @@ export const ReportModal = ({ isOpen, onClose, house, month, data }: Props) => {
                               : formatNumber(row.waterUsage)}
                           </Table.Cell>
                           <Table.Cell>{formatVND(row.waterCost)}</Table.Cell>
-                          <Table.Cell>{formatVND(row.trashCost)}</Table.Cell>
+                          {report.customCharges.map((charge) => (
+                            <Table.Cell key={charge.id}>
+                              {formatVND(row.customCharges[charge.id] ?? 0)}
+                            </Table.Cell>
+                          ))}
                           <Table.Cell className="font-semibold text-primary">
                             {formatVND(row.total)}
                           </Table.Cell>
@@ -122,9 +130,11 @@ export const ReportModal = ({ isOpen, onClose, house, month, data }: Props) => {
                         <Table.Cell>
                           {formatVND(report.totalWaterCost)}
                         </Table.Cell>
-                        <Table.Cell>
-                          {formatVND(report.totalTrashCost)}
-                        </Table.Cell>
+                        {report.customCharges.map((charge) => (
+                          <Table.Cell key={charge.id}>
+                            {formatVND(report.totalCustomCharges[charge.id] ?? 0)}
+                          </Table.Cell>
+                        ))}
                         <Table.Cell className="text-primary font-bold">
                           {formatVND(report.totalRevenue)}
                         </Table.Cell>
