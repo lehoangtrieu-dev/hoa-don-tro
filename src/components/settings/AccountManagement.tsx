@@ -9,11 +9,18 @@ import {
   ListBox,
   Tabs,
 } from "@heroui/react";
-import { Eye, EyeSlash, Display, Sun, Moon } from "@gravity-ui/icons";
+import {
+  Eye,
+  EyeSlash,
+  Display,
+  Sun,
+  Moon,
+  Sparkles,
+} from "@gravity-ui/icons";
 import { ModelSelector } from "./ModelSelector";
 import Google from "/src/assets/google.svg";
-import { auth, googleProvider } from "./../../services/firebase";
-import { type User, signInWithPopup, signOut } from "firebase/auth";
+import { auth, signInWithGoogle } from "./../../services/firebase";
+import { type User, signOut } from "firebase/auth";
 import type { RentalData, HouseConfig } from "../../type";
 import {
   getSavedTheme,
@@ -27,6 +34,8 @@ interface Props {
   data: RentalData;
   house: string;
   updateHouseConfig: (houseName: string, fields: Partial<HouseConfig>) => void;
+  onShowLanding: () => void;
+  onSignedOut: () => void;
 }
 
 const AUTO_DELETE_OPTIONS = [
@@ -44,6 +53,8 @@ export const AccountManagement = ({
   data,
   house,
   updateHouseConfig,
+  onShowLanding,
+  onSignedOut,
 }: Props) => {
   const [theme, setTheme] = useState<ThemeMode>(() => getSavedTheme());
   const [showApiKey, setShowApiKey] = useState(false);
@@ -62,8 +73,7 @@ export const AccountManagement = ({
 
   const handleGoogleSignIn = async () => {
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      setUser(result.user);
+      setUser(await signInWithGoogle());
     } catch (err) {
       console.error("Google sign-in failed:", err);
     }
@@ -73,6 +83,7 @@ export const AccountManagement = ({
     try {
       await signOut(auth);
       setUser(null);
+      onSignedOut();
     } catch (err) {
       console.error("Google sign-out failed:", err);
     }
@@ -208,6 +219,15 @@ export const AccountManagement = ({
           </div>
         </div>
         <ModelSelector apiKey={apiKey} />
+
+        <Button
+          variant="tertiary"
+          className="w-full mt-2"
+          onPress={onShowLanding}
+        >
+          <Sparkles />
+          Xem trang giới thiệu
+        </Button>
       </div>
     </>
   );

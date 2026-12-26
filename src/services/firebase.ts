@@ -1,5 +1,10 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  type AuthError,
+} from "firebase/auth";
 import {
   getFirestore,
   doc,
@@ -24,6 +29,21 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 export const db = getFirestore(app);
+
+export const signInWithGoogle = async () => {
+  const result = await signInWithPopup(auth, googleProvider);
+  return result.user;
+};
+
+/** True when the user simply closed / cancelled the Google popup. */
+export const isPopupDismissed = (err: unknown) => {
+  const code = (err as AuthError | undefined)?.code;
+  return (
+    code === "auth/popup-closed-by-user" ||
+    code === "auth/cancelled-popup-request" ||
+    code === "auth/user-cancelled"
+  );
+};
 
 export const saveToFirestore = async <T extends DocumentData>(
   uid: string,

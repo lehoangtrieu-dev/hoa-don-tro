@@ -14,6 +14,8 @@ interface Props {
   updateHouseConfig: (houseName: string, fields: Partial<HouseConfig>) => void;
   user: User | null;
   setUser: React.Dispatch<React.SetStateAction<User | null>>;
+  onShowLanding: () => void;
+  onSignedOut: () => void;
 }
 
 export function SettingsModal({
@@ -24,6 +26,8 @@ export function SettingsModal({
   updateHouseConfig,
   user,
   setUser,
+  onShowLanding,
+  onSignedOut,
 }: Props) {
   const [activeTab, setActiveTab] = useState<"1" | "2">("1");
 
@@ -114,6 +118,8 @@ export function SettingsModal({
                         data={data}
                         house={house}
                         updateHouseConfig={updateHouseConfig}
+                        onShowLanding={onShowLanding}
+                        onSignedOut={onSignedOut}
                       />
                     </div>
                   )}

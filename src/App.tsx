@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Alert, Button } from "@heroui/react";
 import { ChevronLeft, ChevronRight } from "@gravity-ui/icons";
 
@@ -11,6 +11,8 @@ import { MeterInput } from "./components/MeterInput";
 import { MeterPhoto } from "./components/MeterPhoto";
 import { MeterOutput } from "./components/MeterOutput";
 import { LoadingModal } from "./components/LoadingModal";
+import { Splash } from "./components/Splash";
+import { runViewTransition } from "./utils/viewTransition";
 import { scanMeterWithGemini } from "./services/gemini";
 import {
   auth,
@@ -30,6 +32,23 @@ import type {
 const today = new Date();
 const mm = String(today.getMonth() + 1).padStart(2, "0");
 const yyyy = today.getFullYear();
+
+const GUEST_MODE_KEY = "guestMode";
+const isGuestMode = () => localStorage.getItem(GUEST_MODE_KEY) === "1";
+
+type View = "pending" | "landing" | "app";
+
+// The homepage lives in its own chunk so returning users never download it.
+const loadLanding = () => import("./components/landing/LandingPage");
+const LandingPage = lazy(() =>
+  loadLanding().then((m) => ({ default: m.LandingPage })),
+);
+// Likely first-time visitor: start fetching the homepage right away.
+if (!isGuestMode()) void loadLanding();
+
+const focusById = (id: string) => {
+  document.getElementById(id)?.focus({ preventScroll: true });
+};
 
 const getPreviousMonth = (monthStr: string): string => {
   const [year, m] = monthStr.split("-").map(Number);
@@ -88,6 +107,11 @@ export const App = () => {
   const [user, setUser] = useState<User | null>(null);
   const [isCloudSynced, setIsCloudSynced] = useState(false);
   const isRemoteUpdateRef = useRef(false);
+  // Guests skip straight to the app; everyone else waits for Firebase to
+  // restore the session ("pending") so signed-in users never see a flash.
+  const [view, setView] = useState<View>(() =>
+    isGuestMode() ? "app" : "pending",
+  );
 
   useEffect(() => {
     return subscribeToSystemTheme();
@@ -99,6 +123,9 @@ export const App = () => {
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setIsCloudSynced(false);
+      setView((v) =>
+        v === "pending" ? (currentUser ? "app" : "landing") : v,
+      );
 
       if (unsubscribeFirestore) {
         unsubscribeFirestore();
@@ -329,6 +356,59 @@ export const App = () => {
 
   const currentRoomIndex = rooms.indexOf(room);
 
+  const switchView = (next: View, focusId: string) => {
+    if (window.location.hash) {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${window.location.search}`,
+      );
+    }
+    runViewTransition(
+      () => {
+        setView(next);
+        window.scrollTo(0, 0);
+      },
+      () => focusById(focusId),
+    );
+  };
+
+  const enterApp = () => switchView("app", "app-main");
+
+  const handleLandingSignedIn = (signedInUser: User) => {
+    setUser(signedInUser);
+    enterApp();
+  };
+
+  const handleContinueAsGuest = () => {
+    localStorage.setItem(GUEST_MODE_KEY, "1");
+    enterApp();
+  };
+
+  const showLanding = async () => {
+    await loadLanding();
+    switchView("landing", "landing-heading");
+  };
+
+  const handleSignedOut = () => {
+    if (!isGuestMode()) void showLanding();
+  };
+
+  if (view === "pending") return <Splash />;
+
+  if (view === "landing") {
+    return (
+      <Suspense fallback={<Splash />}>
+        <LandingPage
+          user={user}
+          onSignedIn={handleLandingSignedIn}
+          onContinueAsGuest={handleContinueAsGuest}
+          onContinue={enterApp}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="min-h-screen w-full lg:flex lg:flex-row">
       <LoadingModal
@@ -353,7 +433,11 @@ export const App = () => {
         setRoom={setSelectedRoom}
       />
 
-      <main className="w-full flex-1 flex flex-col items-center p-4 md:py-8 md:px-6 lg:px-10 gap-4 md:gap-6 min-w-0">
+      <main
+        id="app-main"
+        tabIndex={-1}
+        className="w-full flex-1 flex flex-col items-center p-4 md:py-8 md:px-6 lg:px-10 gap-4 md:gap-6 min-w-0 outline-none"
+      >
         <div className="w-full flex flex-col items-center gap-4 md:gap-6 lg:max-w-4xl lg:flex-row lg:justify-between">
           {/* Mobile header (unchanged) */}
           <div className="w-full flex justify-between items-center max-w-xs lg:hidden">
@@ -365,6 +449,8 @@ export const App = () => {
               updateHouseConfig={updateHouseConfig}
               user={user}
               setUser={setUser}
+              onShowLanding={showLanding}
+              onSignedOut={handleSignedOut}
             />
             <PeriodModal
               data={data}
@@ -423,6 +509,8 @@ export const App = () => {
               updateHouseConfig={updateHouseConfig}
               user={user}
               setUser={setUser}
+              onShowLanding={showLanding}
+              onSignedOut={handleSignedOut}
             />
           </div>
         </div>
