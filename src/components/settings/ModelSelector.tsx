@@ -34,7 +34,7 @@ export const ModelSelector = ({ apiKey }: Props) => {
 
       try {
         if (!apiKey.trim()) {
-          throw new Error("Vui lòng cấu hình API Key");
+          throw new Error("Vui lòng nhập mã kết nối Gemini");
         }
 
         const ai = new GoogleGenAI({ apiKey });
@@ -65,8 +65,8 @@ export const ModelSelector = ({ apiKey }: Props) => {
 
   if (loading) {
     return (
-      <Select isDisabled placeholder="Đang tải danh sách model...">
-        <Label>Model:</Label>
+      <Select isDisabled placeholder="Đang tải danh sách phiên bản AI...">
+        <Label>Phiên bản AI:</Label>
         <Select.Trigger>
           <Select.Value />
         </Select.Trigger>
@@ -91,7 +91,7 @@ export const ModelSelector = ({ apiKey }: Props) => {
         if (key) setModel(String(key));
       }}
     >
-      <Label>Model:</Label>
+      <Label>Phiên bản AI:</Label>
       <Select.Trigger>
         <Select.Value />
         <Select.Indicator />

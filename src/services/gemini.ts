@@ -24,7 +24,7 @@ export async function scanMeterWithGemini(
   const model = localStorage.getItem("model");
 
   if (!apiKey || !model) {
-    throw new Error("Chưa cấu hình Gemini API Key trong Cài đặt!");
+    throw new Error("Chưa cấu hình mã kết nối Gemini trong Cài đặt!");
   }
 
   if (!file) {

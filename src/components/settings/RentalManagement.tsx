@@ -387,7 +387,7 @@ export function RentalManagement({
                             return (
                               <div
                                 key={charge.id}
-                                className="flex items-center justify-between gap-2 pl-3 py-1.5"
+                                className="group flex items-center justify-between gap-2 pl-3 py-1.5"
                               >
                                 <div className="flex items-center gap-1.5 text-xs font-medium min-w-0 flex-1">
                                   <Tag className="size-4 shrink-0 text-muted" />
@@ -428,30 +428,35 @@ export function RentalManagement({
                                       >
                                         {charge.name}
                                       </span>
-                                      <button
-                                        type="button"
-                                        aria-label={`Đổi tên ${charge.name}`}
-                                        className="text-muted hover:text-foreground p-0.5 rounded shrink-0 cursor-pointer"
-                                        onClick={() =>
-                                          setEditingCharge({
-                                            house: houseName,
-                                            id: charge.id,
-                                            name: charge.name,
-                                          })
-                                        }
-                                      >
-                                        <Pencil className="size-3" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        aria-label={`Xóa ${charge.name}`}
-                                        className="text-muted hover:text-danger p-0.5 rounded shrink-0 cursor-pointer"
-                                        onClick={() =>
-                                          handleDeleteCharge(houseName, charge)
-                                        }
-                                      >
-                                        <Xmark className="size-3.5" />
-                                      </button>
+                                      <span className="flex items-center gap-0.5 shrink-0 [@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover:flex [@media(hover:hover)]:group-focus-within:flex">
+                                        <button
+                                          type="button"
+                                          aria-label={`Đổi tên ${charge.name}`}
+                                          className="text-muted hover:text-foreground p-0.5 rounded cursor-pointer"
+                                          onClick={() =>
+                                            setEditingCharge({
+                                              house: houseName,
+                                              id: charge.id,
+                                              name: charge.name,
+                                            })
+                                          }
+                                        >
+                                          <Pencil className="size-3" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          aria-label={`Xóa ${charge.name}`}
+                                          className="text-muted hover:text-danger p-0.5 rounded cursor-pointer"
+                                          onClick={() =>
+                                            handleDeleteCharge(
+                                              houseName,
+                                              charge,
+                                            )
+                                          }
+                                        >
+                                          <Xmark className="size-3.5" />
+                                        </button>
+                                      </span>
                                     </>
                                   )}
                                 </div>

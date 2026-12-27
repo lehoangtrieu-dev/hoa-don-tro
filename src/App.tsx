@@ -318,6 +318,7 @@ export const App = () => {
     }
 
     if (
+      localStorage.getItem("aiEnabled") === "false" ||
       utilityRecord?.value !== undefined ||
       lastScannedKeyRef.current === currentKey
     ) {
@@ -449,7 +450,6 @@ export const App = () => {
               updateHouseConfig={updateHouseConfig}
               user={user}
               setUser={setUser}
-              onShowLanding={showLanding}
               onSignedOut={handleSignedOut}
             />
             <PeriodModal
@@ -509,7 +509,6 @@ export const App = () => {
               updateHouseConfig={updateHouseConfig}
               user={user}
               setUser={setUser}
-              onShowLanding={showLanding}
               onSignedOut={handleSignedOut}
             />
           </div>

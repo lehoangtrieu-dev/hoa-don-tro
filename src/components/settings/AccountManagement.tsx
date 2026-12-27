@@ -8,6 +8,8 @@ import {
   Select,
   ListBox,
   Tabs,
+  Switch,
+  Link,
 } from "@heroui/react";
 import {
   Eye,
@@ -15,7 +17,7 @@ import {
   Display,
   Sun,
   Moon,
-  Sparkles,
+  ArrowUpRightFromSquare,
 } from "@gravity-ui/icons";
 import { ModelSelector } from "./ModelSelector";
 import Google from "/src/assets/google.svg";
@@ -34,7 +36,6 @@ interface Props {
   data: RentalData;
   house: string;
   updateHouseConfig: (houseName: string, fields: Partial<HouseConfig>) => void;
-  onShowLanding: () => void;
   onSignedOut: () => void;
 }
 
@@ -53,10 +54,12 @@ export const AccountManagement = ({
   data,
   house,
   updateHouseConfig,
-  onShowLanding,
   onSignedOut,
 }: Props) => {
   const [theme, setTheme] = useState<ThemeMode>(() => getSavedTheme());
+  const [aiEnabled, setAiEnabled] = useState(() => {
+    return localStorage.getItem("aiEnabled") !== "false";
+  });
   const [showApiKey, setShowApiKey] = useState(false);
   const [apiKey, setApiKey] = useState(() => {
     const savedApiKey = localStorage.getItem("apiKey");
@@ -70,6 +73,10 @@ export const AccountManagement = ({
   useEffect(() => {
     localStorage.setItem("apiKey", apiKey);
   }, [apiKey]);
+
+  useEffect(() => {
+    localStorage.setItem("aiEnabled", String(aiEnabled));
+  }, [aiEnabled]);
 
   const handleGoogleSignIn = async () => {
     try {
@@ -198,36 +205,60 @@ export const AccountManagement = ({
           </div>
         )}
 
-        <div>
-          <Label>Gemini API Key:</Label>
-          <div className="flex gap-2 mt-2">
-            <Input
-              type={showApiKey ? "text" : "password"}
-              className="w-full"
-              placeholder="Nhập API Key..."
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-            />
-            <Button
-              isIconOnly
-              variant="tertiary"
-              className="aspect-square"
-              onPress={() => setShowApiKey(!showApiKey)}
-            >
-              {showApiKey ? <EyeSlash /> : <Eye />}
-            </Button>
-          </div>
-        </div>
-        <ModelSelector apiKey={apiKey} />
+        <div className="pt-2 border-t border-border/60 flex flex-col gap-4">
+          <Switch
+            isSelected={aiEnabled}
+            onChange={setAiEnabled}
+            className="w-full"
+          >
+            <Switch.Content className="w-full justify-between">
+              <Label>Tự động quét số bằng AI</Label>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch.Content>
+            <Description className="ps-0!">
+              Tắt để chỉ lưu ảnh công tơ và tự nhập số thủ công
+            </Description>
+          </Switch>
 
-        <Button
-          variant="tertiary"
-          className="w-full mt-2"
-          onPress={onShowLanding}
-        >
-          <Sparkles />
-          Xem trang giới thiệu
-        </Button>
+          {aiEnabled && (
+            <>
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <Label>Mã kết nối Gemini:</Label>
+                  <Link
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-accent flex items-center gap-1"
+                  >
+                    Lấy mã miễn phí
+                    <ArrowUpRightFromSquare className="size-3" />
+                  </Link>
+                </div>
+                <div className="flex gap-2 mt-2">
+                  <Input
+                    type={showApiKey ? "text" : "password"}
+                    className="w-full"
+                    placeholder="Nhập mã kết nối..."
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                  />
+                  <Button
+                    isIconOnly
+                    variant="tertiary"
+                    className="aspect-square"
+                    onPress={() => setShowApiKey(!showApiKey)}
+                  >
+                    {showApiKey ? <EyeSlash /> : <Eye />}
+                  </Button>
+                </div>
+              </div>
+              <ModelSelector apiKey={apiKey} />
+            </>
+          )}
+        </div>
       </div>
     </>
   );
