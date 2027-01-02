@@ -90,9 +90,6 @@ export const MeterOutput = ({
       amount: resolveChargeAmount(charge, roomConfig),
     }),
   );
-  const visibleCustomCharges = customChargeItems.filter(
-    (item) => item.amount > 0,
-  );
   const totalCustomCharges = customChargeItems.reduce(
     (sum, item) => sum + item.amount,
     0,
@@ -261,7 +258,7 @@ export const MeterOutput = ({
                   />
                 </Table.Cell>
               </Table.Row>
-              {visibleCustomCharges.map(({ charge, amount }) => (
+              {customChargeItems.map(({ charge, amount }) => (
                 <Table.Row key={charge.id} id={`charge-${charge.id}`}>
                   <Table.Cell>
                     <input
